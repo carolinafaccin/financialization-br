@@ -11,7 +11,7 @@ Each repository keeps a thin style.py that sets its source line and repository n
     from . import brand
     SOURCE = "Source: ..."
     REPO = "github.com/carolinafaccin/<repo>"
-    def setup(): brand.setup(ROOT / "assets" / "fonts")
+    def setup(): brand.setup()
     def footer(fig, note=SOURCE): brand.footer(fig, note, REPO)
 """
 # matplotlib is imported inside the functions, so scripts that only need the colors
@@ -62,17 +62,35 @@ SEQ_GREEN = VERDE
 SEQ_OCHRE = OCRE
 
 
+def _register(family, fonts_dir=None):
+    """Register `family` from the fonts installed on the system (or the .ttf/.otf files in
+    fonts_dir, if given) and return it, or None if it is not available. No font files are
+    kept in the repositories."""
+    from pathlib import Path
+    from matplotlib import font_manager as fm
+
+    if family in {f.name for f in fm.fontManager.ttflist}:
+        return family
+    key = family.replace(" ", "").lower()
+    files = sorted(Path(fonts_dir).glob("*.[ot]tf")) if fonts_dir else []
+    files += [Path(f) for f in fm.findSystemFonts() if Path(f).name.replace(" ", "").lower().startswith(key)]
+    for f in files:
+        try:
+            fm.fontManager.addfont(str(f))
+        except Exception:
+            pass
+    return family if family in {f.name for f in fm.fontManager.ttflist} else None
+
+
 def setup(fonts_dir=None):
-    """Register Source Code Pro (the .ttf files in fonts_dir) and set the matplotlib defaults."""
+    """Use Source Code Pro, installed on the system, and set the matplotlib defaults.
+    Without it, the figures fall back to DejaVu Sans Mono, which ships with matplotlib."""
     import matplotlib as mpl
     from matplotlib import font_manager as fm
 
-    if fonts_dir is not None:
-        for f in sorted(fonts_dir.glob("*.ttf")):
-            fm.fontManager.addfont(str(f))
-    families = {f.name for f in fm.fontManager.ttflist}
+    family = _register("Source Code Pro", fonts_dir) or "DejaVu Sans Mono"
     mpl.rcParams.update({
-        "font.family": "Source Code Pro" if "Source Code Pro" in families else "monospace",
+        "font.family": family,
         "font.size": 9.5,
         "text.color": INK,
         "axes.edgecolor": GREY,

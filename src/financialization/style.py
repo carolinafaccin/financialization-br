@@ -15,12 +15,9 @@ DECOMP: the two parts of the change of residents (dwellings, household size); bo
 from types import SimpleNamespace
 
 from . import brand
-from .config import ROOT
-
-FONTS = ROOT / "assets" / "fonts"
 
 _BRAND = dict(
-    name="lina-brand", font="Source Code Pro", fonts_dir=FONTS, dpi=200,
+    name="lina-brand", font="Source Code Pro", dpi=200,
     INK=brand.INK, MUTED=brand.MUTED, AXIS=brand.GREY, GRID=brand.GRID, DARK=brand.DARK,
     LAND=brand.LAND, WATER=brand.WATER, BORDER="white", OUTLINE=brand.INK,
     FLOOD=brand.MAP_FLOOD, FLOOD_LEVELS=[brand.PEACH, brand.ORANGE_LIGHT, brand.LARANJA[1]],
@@ -33,7 +30,7 @@ _BRAND = dict(
 )
 
 _CHAPTER = dict(
-    name="capitulo", font="Open Sans", fonts_dir=FONTS / "open-sans", dpi=300,
+    name="capitulo", font="Open Sans", dpi=300,
     INK="#262626", MUTED="#6B6B6B", AXIS="#BDBDBD", GRID="#E6E6E6", DARK="#262626",
     LAND="#F2F1EE", WATER="#E3E8EC", BORDER="white", OUTLINE="#4D4D4D",
     FLOOD="#A9CBE6", FLOOD_LEVELS=["#D6E6F3", "#A9CBE6", "#76A9D6"],
@@ -56,11 +53,8 @@ def use(name):
     from matplotlib import font_manager as fm
 
     T.__dict__.update(THEMES[name])
-    for f in sorted(T.fonts_dir.glob("*.ttf")):
-        fm.fontManager.addfont(str(f))
-    families = {f.name for f in fm.fontManager.ttflist}
     mpl.rcParams.update({
-        "font.family": T.font if T.font in families else "sans-serif",
+        "font.family": brand._register(T.font) or "sans-serif",
         "font.size": 9.5,
         "text.color": T.INK,
         "axes.edgecolor": T.AXIS,
