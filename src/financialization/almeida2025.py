@@ -14,6 +14,8 @@ and from the census:
 
 Outputs go to outputs_dir/tables/porto_alegre/almeida2025 and outputs_dir/figures/porto_alegre/<theme>/almeida2025.
 """
+from dataclasses import dataclass
+
 import geopandas as gpd
 import matplotlib.pyplot as plt
 import numpy as np
@@ -264,9 +266,9 @@ def _choro_panel(ax, ctx, g, col, breaks, colors, labels, title, lx, ly, fig, no
     _legend(fig, handles, lx, ly, title, ncol=2, columnspacing=1.2)
 
 
-def map_production(d, ctx, out):
+def map_production(d, r, ctx, out):
     """Figura 1: units and developments launched by neighborhood, 2007-2015."""
-    p = d["a25_prodnb"][d["a25_prodnb"]["no_mapa"]].groupby("NOME")[["unidades_2007_2015", "empreend_2007_2015"]].sum()
+    p = r.production_nb[r.production_nb["no_mapa"]].groupby("NOME")[["unidades_2007_2015", "empreend_2007_2015"]].sum()
     g = ctx.nb.merge(p, left_on="NOME", right_index=True, how="left").fillna({"unidades_2007_2015": 0,
                                                                               "empreend_2007_2015": 0})
     fig, (a1, a2), ly = _two_maps()
@@ -282,7 +284,7 @@ def map_production(d, ctx, out):
     _label(a1, ctx.nb, top_u, fontsize=7, min_dist=1500)
     _label(a2, ctx.nb, top_e, fontsize=7, min_dist=1500)
     style.scalebar(a2, km=5, loc=(0.62, 0.04))
-    y = d["a25_year"]
+    y = r.year
     style.header(fig, "Onde se lançou entre 2007 e 2015",
                  f"Unidades e empreendimentos residenciais lançados por bairro: {_fmt(y['unidades'].sum())} unidades em "
                  f"{_fmt(y['empreendimentos'].sum())} empreendimentos.\nRefaz a Figura 1 de Almeida, Faccin e Campos "
@@ -291,9 +293,9 @@ def map_production(d, ctx, out):
     style.save(fig, out)
 
 
-def production_chart(d, out):
+def production_chart(d, r, out):
     """Gráficos 1 to 3: units and developments per year, and units by typology, 2007-2018."""
-    y, typ = d["a25_year"], d["a25_typ"]
+    y, typ = r.year, r.typologies
     W, H = 11, 8.4
     fig = plt.figure(figsize=(W, H))
     top = 1 - (HEAD + 0.2) / H
@@ -343,9 +345,9 @@ def production_chart(d, out):
     style.save(fig, out)
 
 
-def map_not_occupied_growth(d, ctx, out):
+def map_not_occupied_growth(d, r, ctx, out):
     """Figura 2: dwellings not occupied (2022) and growth of private dwellings (2010-2022) by neighborhood."""
-    g = ctx.nb.merge(d["a25_dw"], on="nome", how="left")
+    g = ctx.nb.merge(r.dwellings, on="nome", how="left")
     fig, (a1, a2), ly = _two_maps()
     bp = [0, 15, 20, 25, 30, 101]
     _choro_panel(a1, ctx, g, "pct_nao_ocup_2022", bp, T.SEQ, ["menos de 15%", "15–20%", "20–25%", "25–30%",
@@ -357,7 +359,7 @@ def map_not_occupied_growth(d, ctx, out):
     _label(a1, ctx.nb, g.sort_values("pct_nao_ocup_2022", ascending=False)["nome"].head(4).tolist(), fontsize=7, min_dist=1500)
     _label(a2, ctx.nb, g.sort_values("cresc_dom", ascending=False)["nome"].head(4).tolist(), fontsize=7, min_dist=1500)
     style.scalebar(a2, km=5, loc=(0.62, 0.04))
-    s = d["a25_dw"].sum(numeric_only=True)
+    s = r.dwellings.sum(numeric_only=True)
     style.header(fig, "Domicílios vazios e domicílios novos",
                  f"De 2010 a 2022 a cidade ganhou {_fmt(s['cresc_dom'])} domicílios particulares e perdeu "
                  f"{_fmt(SIDRA[2010]['pop'] - SIDRA[2022]['pop'])} moradores. Refaz a Figura 2 de\nAlmeida, Faccin e "
@@ -367,12 +369,12 @@ def map_not_occupied_growth(d, ctx, out):
     style.save(fig, out)
 
 
-def map_price_studios(d, ctx, out):
+def map_price_studios(d, r, ctx, out):
     """Figura 3: price per m² (ZAP, Oct 2026) and studio/one-bedroom developments of Melnick and Cyrela."""
-    dv = d["a25_dv"]
+    dv = r.developments
     f3 = dv[dv["compacto"] & dv["ano"].between(2020, 2024) & (dv["municipio"] == "Porto Alegre")]
     n = f3.groupby("bairro").size().rename("lanc")
-    g = ctx.nb.merge(d["nbt"][["nome", "m2_venda_apto"]], on="nome", how="left").merge(
+    g = ctx.nb.merge(d.nbt[["nome", "m2_venda_apto"]], on="nome", how="left").merge(
         n, left_on="nome", right_index=True, how="left").fillna({"lanc": 0})
     fig, (a1, a2), ly = _two_maps()
     bp = [0, 6000, 8000, 10000, 12000, 1e9]
@@ -387,13 +389,13 @@ def map_price_studios(d, ctx, out):
            min_dist=2500)
     _label(a2, ctx.nb, n.sort_values(ascending=False).index[:4].tolist(), fontsize=7, min_dist=2500)
     style.scalebar(a2, km=5, loc=(0.62, 0.04))
-    both = g.set_index("nome")[["m2_venda_apto"]].join(d["a25_agente"]).dropna()
-    r = both.corr(method="spearman").iloc[0, 1]
+    both = g.set_index("nome")[["m2_venda_apto"]].join(r.agente_imovel).dropna()
+    rho = both.corr(method="spearman").iloc[0, 1]
     style.header(fig, "Preço do m² e studios de investimento",
                  f"{len(f3)} empreendimentos compactos de Melnick e Cyrela Goldsztein (2020–2024) em "
                  f"{n.size} bairros. Refaz a Figura 3 de Almeida, Faccin e Campos (2025)\ncom os anúncios do ZAP e "
                  f"a localização conferida; a ordem dos bairros pelo preço segue a do Agente Imóvel de 2022–2023 "
-                 f"(Spearman {_fmt(r, 2)}).")
+                 f"(Spearman {_fmt(rho, 2)}).")
     style.footer(fig, "Fonte: elaborado pelas autoras com base em anúncios do ZAP Imóveis (6 out. 2026) e na base de "
                       "empreendimentos de Almeida, Faccin e Campos (2025).")
     style.save(fig, out)
@@ -409,43 +411,54 @@ FIGURES = [
 
 # --- run ----------------------------------------------------------------------------------------------
 
+@dataclass
+class Retrospective:
+    """The paper's tables, rebuilt by build(); none is None (the retrospective runs only for Porto Alegre,
+    city.published, where every input exists)."""
+    year: pd.DataFrame            # Gráfico 1: units and developments launched per year
+    typologies: pd.DataFrame      # Gráficos 2 and 3: units launched by typology and year
+    production_nb: pd.DataFrame   # Figura 1: units and developments launched by neighborhood
+    dwellings: pd.DataFrame       # Figura 2: dwellings not occupied (2022) and growth (2010-2022) by neighborhood
+    developments: pd.DataFrame    # Figura 3: developments of Melnick and Cyrela Goldsztein
+    agente_imovel: pd.DataFrame   # Figura 3: price per m² by neighborhood, Agente Imóvel 2022-2023
+
+
 def build(d, src, out):
+    """Retrospective of the city d (a CityData of pipeline.py)."""
     year, typ = production(src)
-    d["a25_year"], d["a25_typ"] = year, typ
-    d["a25_prodnb"] = production_by_neighborhood(src, d["nb"])
-    d["a25_dw"] = dwellings_2010_2022(src, out, d["city"], d["nb"], d["cnefe"], d["t"])
-    d["a25_dv"] = developments(src, d["nb"])
-    d["a25_agente"] = agente_imovel(src, d["nb"])
-    return d
+    return Retrospective(
+        year=year, typologies=typ, production_nb=production_by_neighborhood(src, d.nb),
+        dwellings=dwellings_2010_2022(src, out, d.city, d.nb, d.cnefe, d.t),
+        developments=developments(src, d.nb), agente_imovel=agente_imovel(src, d.nb))
 
 
-def run_tables(d, out):
+def run_tables(d, r, out):
     t = out.tables / DIR
     t.mkdir(parents=True, exist_ok=True)
     tb1 = table1()
     tb1.to_csv(t / "tabela_1_ibge.csv", index=False)
     table2().to_csv(t / "tabela_2_sinduscon.csv", index=False)
-    d["a25_year"].to_csv(t / "grafico_1_lancamentos_ano.csv", index=False)
-    d["a25_typ"].reset_index().to_csv(t / "graficos_2_3_tipologias.csv", index=False)
-    d["a25_prodnb"].drop(columns=[c for c in d["a25_prodnb"] if c[0] in "ue" and c[1:].isdigit()]).to_csv(
+    r.year.to_csv(t / "grafico_1_lancamentos_ano.csv", index=False)
+    r.typologies.reset_index().to_csv(t / "graficos_2_3_tipologias.csv", index=False)
+    r.production_nb.drop(columns=[c for c in r.production_nb if c[0] in "ue" and c[1:].isdigit()]).to_csv(
         t / "figura_1_lancamentos_bairros.csv", index=False)
-    d["a25_dw"].to_csv(t / "figura_2_domicilios_bairros.csv", index=False)
-    d["a25_dv"].to_csv(t / "figura_3_empreendimentos_melnick_cyrela.csv", index=False)
-    nb3 = d["nbt"][["nome", "m2_venda_apto"]].set_index("nome").join(d["a25_agente"])
+    r.dwellings.to_csv(t / "figura_2_domicilios_bairros.csv", index=False)
+    r.developments.to_csv(t / "figura_3_empreendimentos_melnick_cyrela.csv", index=False)
+    nb3 = d.nbt[["nome", "m2_venda_apto"]].set_index("nome").join(r.agente_imovel)
     nb3.round(0).reset_index().to_csv(t / "figura_3_preco_m2_bairros.csv", index=False)
-    for _, r in tb1[~tb1["ok"]].iterrows():
-        print(f"  Tabela 1 {r['ano']} {r['variavel']}: artigo {r['artigo']}, IBGE {r['ibge']}")
+    for _, row in tb1[~tb1["ok"]].iterrows():
+        print(f"  Tabela 1 {row['ano']} {row['variavel']}: artigo {row['artigo']}, IBGE {row['ibge']}")
     try:  # local module, not distributed
         from .checagens_almeida2025 import checks
     except ImportError:
         return
-    ck = checks(d["a25_year"], d["a25_typ"], d["a25_prodnb"], d["a25_dw"], d["a25_dv"])
+    ck = checks(r.year, r.typologies, r.production_nb, r.dwellings, r.developments)
     ck.to_csv(t / "checagens.csv", index=False)
-    for _, r in ck.iterrows():
-        print(f"  {'ok ' if r['confere'] else 'DIF'} {r['trecho']}: {r['artigo']} | {r['recalculado']}")
+    for _, row in ck.iterrows():
+        print(f"  {'ok ' if row['confere'] else 'DIF'} {row['trecho']}: {row['artigo']} | {row['recalculado']}")
 
 
-def run_figures(d, fig_dir, themes, only=None):
+def run_figures(d, r, fig_dir, themes, only=None):
     """Draw the figures; the lina-brand ones also go to docs/img for the README and the site (the
     retrospective is closed, unlike the chapter figures)."""
     import shutil
@@ -461,6 +474,6 @@ def run_figures(d, fig_dir, themes, only=None):
             if only and name not in only:
                 continue
             print(f"  {T.name}/{DIR}/{name}")
-            fn(d, ctx, o / f"{name}.png") if is_map else fn(d, o / f"{name}.png")
+            fn(d, r, ctx, o / f"{name}.png") if is_map else fn(d, r, o / f"{name}.png")
             if theme == "brand":
                 shutil.copy(o / f"{name}.png", docs / f"{name}.png")

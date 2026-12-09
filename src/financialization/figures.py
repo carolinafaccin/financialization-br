@@ -1,6 +1,8 @@
 """Figures, drawn in either theme of style.py (roles such as T.IN or T.STUDIO, never raw colors).
-Text in Portuguese: the figures are drafts for the book chapter. Every figure reads the city from
-d["city"]; the flood, listing and Airbnb figures are drawn only for the cities that have those inputs."""
+Text in Portuguese: the figures are drafts for the book chapter. Every figure takes d, the CityData of
+pipeline.py, and reads the city from d.city; the flood, listing and Airbnb figures are drawn only for the
+cities that have those inputs."""
+import functools
 import textwrap
 
 import geopandas as gpd
@@ -57,17 +59,17 @@ class Ctx:
     """Layers shared by the maps."""
 
     def __init__(self, d):
-        self.city = d["city"]
-        self.nb, self.outline, self.water = d["nb"], d["outline"], d["water"]
-        self.floods, self.protection = d["floods"], d["protection"]
-        self.flood = gpd.GeoSeries([d["flood"]], crs=self.nb.crs) if d["flood"] is not None else None
+        self.city = d.city
+        self.nb, self.outline, self.water = d.nb, d.outline, d.water
+        self.floods, self.protection = d.floods, d.protection
+        self.flood = gpd.GeoSeries([d.flood], crs=self.nb.crs) if d.flood is not None else None
         names = set(self.nb["nome"])
         self.focus = [n for n in self.city.focus if n in names]
         self.labels = [n for n in self.city.labels if n in names]
         self.focus_bounds = None
         if self.focus:
             # the inhabited part of the focus neighborhoods (their polygons can take in islands and hills)
-            t = d["t"][d["t"]["dp"] > 0]
+            t = d.t[d.t["dp"] > 0]
             pts = gpd.GeoDataFrame(geometry=t.geometry.representative_point(), crs=t.crs)
             inside = gpd.sjoin(pts, self.nb[self.nb["nome"].isin(self.focus)][["geometry"]], predicate="within")
             self.focus_bounds = t.loc[inside.index.unique()].total_bounds
@@ -265,20 +267,24 @@ def _clean_axis(ax):
     ax.spines["left"].set_visible(False)
 
 
+# Derived once per city and shared by several figures; draw_all runs once per theme with the same d, and
+# maxsize=1 lets the previous city go when the next one comes.
+@functools.lru_cache(maxsize=1)
+def _exposure_table(d):
+    return metrics.exposure_2024(d.floods, d.t, d.cnefe, d.L, d.devs, d.cnpj)
+
+
 def _exposure(d):
-    if "_exposure" not in d:
-        d["_exposure"] = metrics.exposure_2024(d["floods"], d["t"], d["cnefe"], d["L"], d["devs"], d["cnpj"])
-    return d["_exposure"].set_index("grupo")
+    return _exposure_table(d).set_index("grupo")
 
 
+@functools.lru_cache(maxsize=1)
 def _hexes(d):
-    if "_hex" not in d:
-        d["_hex"] = metrics.hex_dwellings(d["cnefe"], d["t"])
-    return d["_hex"]
+    return metrics.hex_dwellings(d.cnefe, d.t)
 
 
 def _summary(d):
-    return metrics.city_summary(d["t"], flood=d["city"].floods).set_index("indicador")
+    return metrics.city_summary(d.t, flood=d.city.floods).set_index("indicador")
 
 
 # --- 1. dwellings not occupied -----------------------------------------------------------------------
@@ -302,7 +308,7 @@ def map_not_occupied(d, ctx, out):
     handles.append(Patch(facecolor=T.LAND, edgecolor=T.AXIS, label=f"Menos de {MIN_DOM} domicílios"))
     _legends(fig, [(handles, "Domicílios não\nocupados (%)"), (_flood_handles(ctx) + _water_handle(ctx), None)], lx, ly)
     nao = _summary(d).loc["Não ocupados (vagos ou de uso ocasional)"]
-    sd = d["sidra"]
+    sd = d.sidra
     _header(fig, "Domicílios não ocupados",
                  f"{ctx.city.name}, 2022: {_fmt(nao['total'])} domicílios particulares vagos ou de uso ocasional "
                  f"({_fmt(nao['pct_do_estoque'], 1)}% do total), em hexágonos\nH3 de ~0,1 km². O Censo não separa "
@@ -343,14 +349,14 @@ def map_vacant_apartments(d, ctx, out):
 def neighborhoods_not_occupied(d, out, top=20, min_dp=3000):
     """Neighborhoods with the highest share of dwellings not occupied, highlighting those the flood reached
     (Porto Alegre) or those of the focus area (the other cities)."""
-    city = d["city"]
-    n = d["nbt"][d["nbt"]["dp"] >= min_dp].sort_values("pct_nao_ocup", ascending=False).head(top).iloc[::-1]
+    city = d.city
+    n = d.nbt[d.nbt["dp"] >= min_dp].sort_values("pct_nao_ocup", ascending=False).head(top).iloc[::-1]
     if city.floods:
         hit = (n["pct_dom_inund"] >= 100 * metrics.AFFECTED).to_numpy()
         hit_label = "A inundação de 2024 atingiu 10% ou mais dos domicílios do bairro"
     else:
         hit = n["nome"].isin(city.focus).to_numpy()
-        hit_label = f"{d['unit'].capitalize()} da área foco ({city.focus_name})" if city.focus_name else None
+        hit_label = f"{d.unit.capitalize()} da área foco ({city.focus_name})" if city.focus_name else None
     W, H = 10, 8
     fig, ax = _chart_fig(W, H, left=0.22, right=0.92, top_pad=0.5)
     y = np.arange(len(n))
@@ -364,7 +370,7 @@ def neighborhoods_not_occupied(d, out, top=20, min_dp=3000):
     ax.xaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:.0f}%"))
     ax.set_xlabel("Domicílios não ocupados (% dos domicílios particulares)")
     _clean_axis(ax)
-    unit = d["unit"]
+    unit = d.unit
     if hit_label and hit.any():
         _legend(fig, [Patch(facecolor=T.HIGHLIGHT, label=hit_label), Patch(facecolor=T.LIGHT, label=f"Outros {unit}")],
                 0.035, 1 - 1.3 / H, ncol=2)
@@ -380,7 +386,7 @@ def neighborhoods_not_occupied(d, out, top=20, min_dp=3000):
 
 def exposure_by_level(d, out):
     """Share of each stock inside each flood extent, from the 2015 flood to a simulated 7 m."""
-    e = metrics.exposure_by_level(d["floods"], d["t"], d["cnefe"], d["L"], d["devs"], d["cnpj"])
+    e = metrics.exposure_by_level(d.floods, d.t, d.cnefe, d.L, d.devs, d.cnpj)
     series = [("Domicílios (CNEFE)", T.OTHER, "Todos os domicílios"),
               ("Domicílios não ocupados (estimativa)", T.CAT[2], "Domicílios não ocupados"),
               ("Studios e kitnets à venda", T.CAT[0], "Studios e kitnets à venda"),
@@ -430,7 +436,7 @@ def map_flood_levels(d, ctx, out):
         gpd.GeoSeries([ctx.floods.loc[layer].geometry], crs=ctx.nb.crs).plot(ax=ax, color=color, linewidth=0, zorder=1.2)
     ctx.nb.boundary.plot(ax=ax, color=T.BORDER, linewidth=0.7, zorder=1.5)
     ctx.protection.plot(ax=ax, color=T.DARK, linewidth=1.6, zorder=3)
-    dv = d["devs"]
+    dv = d.devs
     _developments(ax, dv)
     _label(ax, ctx.nb, ctx.focus, fontsize=7.5, min_dist=1100, bounds=b)
     style.scalebar(ax, km=1, loc=(0.72, 0.03))
@@ -454,7 +460,7 @@ def map_flood_levels(d, ctx, out):
 def map_studios(d, ctx, out):
     """Central area: studios, kitnets and flats for sale or rent, over the 2024 flood."""
     b = ctx.center_bounds
-    L = d["L"][d["L"]["local_preciso"]]
+    L = d.L[d.L["local_preciso"]]
     fig, ax, lx, ly = _map_fig(width=11, height=10.5, legend=0.27)
     _base(ax, ctx, bounds=b, pad=300)
     _flood_fill(ax, ctx)
@@ -537,7 +543,7 @@ def _dumbbell(ax, rows, inside, outside):
 
 def price_inside_outside(d, out):
     """Median asking price per m² inside vs outside the 2024 flood, in the neighborhoods it reached."""
-    p = d["price"]
+    p = d.price
     W, H = 12, 6.4
     fig, axes = plt.subplots(1, 2, figsize=(W, H), sharey=True)
     fig.subplots_adjust(left=0.13, right=0.97, top=1 - (HEAD + 0.75) / H, bottom=0.85 / H, wspace=0.12)
@@ -557,7 +563,7 @@ def price_inside_outside(d, out):
         ax.set_title(title, loc="left", fontsize=10.5, fontweight="semibold", color=T.INK, pad=10)
         ax.xaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: _fmt(v, 0)))
     _legend(fig, _inout_handles(), 0.035, 1 - 1.15 / H, ncol=2)
-    n_aff = len(metrics.affected_neighborhoods(d["nbt"]))
+    n_aff = len(metrics.affected_neighborhoods(d.nbt))
     _header(fig, "Studios e casas valem menos dentro da mancha",
                  f"Mediana do preço pedido por m², dentro e fora da mancha de 2024, só nos {n_aff} bairros em que a "
                  "inundação atingiu\n10% ou mais dos domicílios. O percentual compara dentro com fora.")
@@ -567,7 +573,7 @@ def price_inside_outside(d, out):
 
 def yield_inside_outside(d, out):
     """Gross rental yield by typology, inside vs outside the 2024 flood."""
-    q = metrics.yields(d["price"]).set_index("tipologia").iloc[::-1]
+    q = metrics.yields(d.price).set_index("tipologia").iloc[::-1]
     W, H = 10, 5.6
     fig, ax = _chart_fig(W, H, left=0.2, right=0.95, top_pad=0.5)
     a_, b_ = q["dentro"].to_numpy(float), q["fora"].to_numpy(float)
@@ -592,7 +598,7 @@ def yield_inside_outside(d, out):
 
 def map_furnished(d, ctx, out):
     """Share of furnished rentals by neighborhood."""
-    nb = ctx.nb.merge(d["nbt"][["nome", "pct_mobiliado", "n_aluguel"]], on="nome", how="left")
+    nb = ctx.nb.merge(d.nbt[["nome", "pct_mobiliado", "n_aluguel"]], on="nome", how="left")
     breaks = [0, 20, 30, 40, 101]
     colors = T.SEQ[:4]
     fig, ax, lx, ly = _map_fig(height=10.5)
@@ -607,8 +613,8 @@ def map_furnished(d, ctx, out):
     handles.append(Patch(facecolor=T.LAND, edgecolor=T.AXIS, label=f"Menos de {metrics.MIN_LISTINGS} anúncios"))
     _legend(fig, handles, lx, ly, "Aluguéis anunciados\nmobiliados (%)")
     _legend(fig, _flood_handles(ctx) + _water_handle(ctx), lx, ly - 0.27)
-    f = metrics.furnished(d["L"]).set_index("tipologia")
-    rent = d["L"][(d["L"]["transacao"] == "aluguel") & d["L"]["mobiliado"].notna()]
+    f = metrics.furnished(d.L).set_index("tipologia")
+    rent = d.L[(d.L["transacao"] == "aluguel") & d.L["mobiliado"].notna()]
     _header(fig, "Aluguel mobiliado",
                  f"Percentual dos anúncios de aluguel mensal que se declaram mobiliados, por bairro. Na cidade são "
                  f"{_fmt(100 * rent['mobiliado'].astype(float).mean(), 0)}%;\n"
@@ -621,7 +627,7 @@ def map_furnished(d, ctx, out):
 
 def furnished_by_type(d, out):
     """Share of furnished rentals by typology, inside vs outside the 2024 flood."""
-    f = metrics.furnished(d["L"]).set_index("tipologia")
+    f = metrics.furnished(d.L).set_index("tipologia")
     f = f[(f["n_dentro"] >= metrics.MIN_LISTINGS) & (f["n_fora"] >= metrics.MIN_LISTINGS)].iloc[::-1]
     W, H = 10, 5.4
     fig, ax = _chart_fig(W, H, left=0.2, right=0.95, top_pad=0.5)
@@ -646,7 +652,7 @@ def furnished_by_type(d, out):
 
 def map_developments(d, ctx, out):
     """New developments listed on ZAP, compact vs others, over the 2024 flood; compact ones in the flood numbered."""
-    dv = d["devs"]
+    dv = d.devs
     xs, ys = dv.geometry.x, dv.geometry.y
     b = (xs.quantile(0.02) - 1500, ys.quantile(0.02) - 1500, xs.quantile(0.98) + 1500, ys.quantile(0.98) + 1500)
     fig, ax, lx, ly = _map_fig(width=11, height=10, legend=0.32)
@@ -678,7 +684,7 @@ def map_developments(d, ctx, out):
 
 def developments_area(d, out):
     """Smallest unit of each development, inside vs outside the 2024 flood."""
-    dv = d["devs"].dropna(subset=["area_min"])
+    dv = d.devs.dropna(subset=["area_min"])
     W, H = 10, 4.8
     fig, ax = _chart_fig(W, H, left=0.2, right=0.93, top_pad=0.5)
     rng = np.random.default_rng(7)
@@ -720,7 +726,7 @@ def map_cnpj(d, ctx, out):
     groups = [("Incorporação", "Incorporação"), ("Holdings", "Holdings não financeiras"),
               ("Compra e venda de imóveis próprios", "Compra e venda de imóveis próprios"),
               ("Aluguel de imóveis próprios", "Aluguel de imóveis próprios")]
-    hx = metrics.hex_counts(d["cnpj"], "grupo", res=8)
+    hx = metrics.hex_counts(d.cnpj, "grupo", res=8)
     for grp, _ in groups:
         if grp not in hx:
             hx[grp] = 0
@@ -779,8 +785,8 @@ def _may_2024(ax, city):
 
 def fipezap_bedrooms(d, out):
     """FipeZAP sale price index by number of bedrooms, Jan 2019 = 100."""
-    city = d["city"]
-    fz = d["fz"].set_index("data")
+    city = d.city
+    fz = d.fz.set_index("data")
     fz = fz[fz.index >= "2019-01-01"]
     series = [("venda_1D", "1 dormitório"), ("venda_2D", "2 dormitórios"), ("venda_3D", "3 dormitórios"),
               ("venda_4D", "4 dormitórios ou mais")]
@@ -801,7 +807,7 @@ def fipezap_bedrooms(d, out):
     _legend(fig, [Line2D([], [], color=c, lw=2, label=lab) for (_, lab), c in zip(series, colors)], 0.035,
             1 - 1.15 / H, ncol=4, columnspacing=1.4)
     ref = fipezap_ref(city)
-    ch = metrics.fipezap_change(d["fz"], ref).set_index("serie")
+    ch = metrics.fipezap_change(d.fz, ref).set_index("serie")
     since = "abril de 2024" if city.floods else "janeiro de 2019"
     _header(fig, "Os pequenos valorizaram mais" if city.floods else "Preço de venda por número de dormitórios",
                  f"Índice FipeZAP do preço anunciado de venda em {city.name}, por número de dormitórios. Desde {since}, "
@@ -813,8 +819,8 @@ def fipezap_bedrooms(d, out):
 
 def fipezap_rent(d, out):
     """FipeZAP: sale and rent indices since 2019, and the rental yield."""
-    city = d["city"]
-    fz = d["fz"].set_index("data")
+    city = d.city
+    fz = d.fz.set_index("data")
     fz = fz[fz.index >= "2019-01-01"]
     W, H = 12, 6.2
     fig, axes = plt.subplots(1, 2, figsize=(W, H))
@@ -843,7 +849,7 @@ def fipezap_rent(d, out):
         a.tick_params(length=0)
     _legend(fig, [Line2D([], [], color=T.RENT, lw=2, label="Aluguel"),
                   Line2D([], [], color=T.SALE, lw=2, label="Venda")], 0.035, 1 - 1.15 / H, ncol=2)
-    ch = metrics.fipezap_change(d["fz"], fipezap_ref(city)).set_index("serie")
+    ch = metrics.fipezap_change(d.fz, fipezap_ref(city)).set_index("serie")
     since = "abril de 2024" if city.floods else "janeiro de 2019"
     _header(fig, "O aluguel acelerou depois da enchente" if city.floods else "Aluguel, venda e rentabilidade",
                  f"Índice FipeZAP de {city.name}, imóveis residenciais. De {since} a "
@@ -888,12 +894,12 @@ def _hex_map(d, ctx, out, h, col, breaks, colors, labels, legend_title, empty, t
 
 
 def _change_city(d):
-    return change.city_totals(d["change_nb"], d["sidra"]).set_index("indicador")
+    return change.city_totals(d.change_nb, d.sidra).set_index("indicador")
 
 
 def map_residents_change(d, ctx, out, focus=False):
     """Change of residents from 2010 to 2022 by H3 cell."""
-    h = d["change_hex"]
+    h = d.change_hex
     tot = _change_city(d).loc["Moradores"]
     _hex_map(d, ctx, out, h[h["classe"]], "dpop_pct", RES_BREAKS, T.DIV, _div_labels(RES_BREAKS),
              "Moradores,\n2010 a 2022", f"Menos de {change.MIN_POP} moradores\nem 2010",
@@ -905,8 +911,8 @@ def map_residents_change(d, ctx, out, focus=False):
 
 def map_not_occupied_change(d, ctx, out, focus=False):
     """Change of the share of dwellings not occupied, 2010 to 2022, in percentage points."""
-    h = d["change_hex"]
-    s = d["change_nb"].sum(numeric_only=True)
+    h = d.change_hex
+    s = d.change_nb.sum(numeric_only=True)
     p10 = 100 * (s["vago_2010"] + s["ocas_2010"]) / s["dom_2010"]
     p22 = 100 * s["nao_ocup_2022"] / s["dom_2022"]
     _hex_map(d, ctx, out, h[h["classe"]], "dnao_ocup_pp", PP_BREAKS, T.DIV[::-1], _div_labels(PP_BREAKS, " p.p."),
@@ -920,7 +926,7 @@ def map_not_occupied_change(d, ctx, out, focus=False):
 
 def map_occasional_2010(d, ctx, out, focus=False):
     """Share of dwellings of occasional use in 2010 (the last census that gives it address by address)."""
-    h = d["change_hex"]
+    h = d.change_hex
     h = h[h["dom_2010"] >= change.MIN_DOM]
     breaks = [0, 2, 5, 10, 20, 101]
     tot = _change_city(d).loc["Não ocupados: de uso ocasional"]
@@ -1000,18 +1006,18 @@ _DECOMP_NOTE = ("Barras: a parte da variação que vem de domicílios ocupados a
 
 def neighborhoods_change_focus(d, out, min_pop=3000):
     """The focus neighborhoods: the two parts of the change of residents and the dwellings not occupied."""
-    city = d["city"]
-    n = d["change_nb"][d["change_nb"]["nome"].isin(city.focus) & (d["change_nb"]["pop_2010"] >= min_pop)]
+    city = d.city
+    n = d.change_nb[d.change_nb["nome"].isin(city.focus) & (d.change_nb["pop_2010"] >= min_pop)]
     _change_chart(d, out, n, f"Moradores e domicílios: {city.focus_name} {city.of}",
-                  _DECOMP_NOTE.format(rows=f"Só {d['unit']} com {_fmt(min_pop / 1000)} mil moradores ou mais"))
+                  _DECOMP_NOTE.format(rows=f"Só {d.unit} com {_fmt(min_pop / 1000)} mil moradores ou mais"))
 
 
 def neighborhoods_change_losses(d, out, top=20, min_pop=5000):
     """The neighborhoods that lost most residents from 2010 to 2022 (in number of residents)."""
-    c = d["change_nb"]
+    c = d.change_nb
     c = c[c["pop_2010"] >= min_pop].assign(perda=lambda x: x["pop_2022"] - x["pop_2010"])
     n = c.sort_values("perda").head(top)
-    _change_chart(d, out, n, f"Os {d['unit']} {d['city'].of} que mais perderam moradores",
+    _change_chart(d, out, n, f"Os {d.unit} {d.city.of} que mais perderam moradores",
                   _DECOMP_NOTE.format(rows=f"Os {len(n)} de maior perda ({_fmt(min_pop / 1000)} mil moradores "
                                            "ou mais)"))
 
@@ -1019,8 +1025,8 @@ def neighborhoods_change_losses(d, out, top=20, min_pop=5000):
 # --- 7. Airbnb ------------------------------------------------------------------------------------------
 
 def _src_airbnb(d):
-    return (f"Fonte: elaborado pelas autoras com base em Inside Airbnb ({d['city'].name}, "
-            f"{_day(d['airbnb_date'])}) e IBGE (Censos 2010 e 2022, CNEFE).")
+    return (f"Fonte: elaborado pelas autoras com base em Inside Airbnb ({d.city.name}, "
+            f"{_day(d.airbnb_date)}) e IBGE (Censos 2010 e 2022, CNEFE).")
 
 
 def _day(iso):
@@ -1030,13 +1036,13 @@ def _day(iso):
 
 def map_airbnb(d, ctx, out, focus=False):
     """Whole-home Airbnb listings in operation per 100 private dwellings, by H3 cell."""
-    h = d["change_hex"]
+    h = d.change_hex
     h = h[(h["airbnb_inteiros"] > 0) & (h["dom_2022"] >= change.MIN_DOM)]
     breaks = [0, 1, 2, 5, 10, np.inf]
     labels = ["Menos de 1", "1–2", "2–5", "5–10", "10 ou mais"]
-    a = d["airbnb"]
+    a = d.airbnb
     n_act = int((a["ativo"] & a["inteiro"]).sum())
-    occ = d["sidra"]["ocasional"]
+    occ = d.sidra["ocasional"]
     _hex_map(d, ctx, out, h, "airbnb_por_100dom", breaks, T.SEQ, labels,
              "Anúncios por 100\ndomicílios", "Sem anúncio ativo\nou menos de "
              f"{change.MIN_DOM} domicílios", "Airbnb: imóveis inteiros",
@@ -1047,8 +1053,8 @@ def map_airbnb(d, ctx, out, focus=False):
 
 def airbnb_vs_vacancy(d, out, min_dom=2000, top=10):
     """By neighborhood: Airbnb whole homes per 100 dwellings against the change of dwellings not occupied."""
-    city = d["city"]
-    c = d["change_nb"]
+    city = d.city
+    c = d.change_nb
     c = c[c["dom_2022"] >= min_dom].dropna(subset=["airbnb_por_100dom", "dnao_ocup_pp"])
     r = c[["airbnb_por_100dom", "dnao_ocup_pp", "docup_pct"]].rank()  # Spearman: Pearson on the ranks
     rho = r["airbnb_por_100dom"].corr(r["dnao_ocup_pp"])
@@ -1070,13 +1076,13 @@ def airbnb_vs_vacancy(d, out, min_dom=2000, top=10):
     ax.set_ylabel("Variação dos domicílios não ocupados, 2010 a 2022 (p.p.)")
     ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: _signed(v, unit="")))
     ax.tick_params(length=0)
-    handles = [Line2D([], [], marker="o", ls="", color=T.LIGHT, markersize=8, label=f"Outros {d['unit']}")]
+    handles = [Line2D([], [], marker="o", ls="", color=T.LIGHT, markersize=8, label=f"Outros {d.unit}")]
     if foc.any():
         handles.insert(0, Line2D([], [], marker="o", ls="", color=T.HIGHLIGHT, markersize=8,
-                                 label=f"{d['unit'].capitalize()} da área foco ({city.focus_name})"))
+                                 label=f"{d.unit.capitalize()} da área foco ({city.focus_name})"))
     _legend(fig, handles, 0.035, 1 - (HEAD - 0.05) / H, ncol=2)
     _header(fig, "Airbnb e domicílios vazios",
-                 f"{city.name}: {d['unit']} com {_fmt(min_dom)} domicílios ou mais (o tamanho do ponto). Correlação "
+                 f"{city.name}: {d.unit} com {_fmt(min_dom)} domicílios ou mais (o tamanho do ponto). Correlação "
                  f"de postos com a variação\ndos não ocupados: {_signed(rho, 2, '')}; com a dos ocupados: {_signed(rho_occ, 2, '')}. "
                  "Anúncios de 2026 e Censo de 2022: associação, não efeito.")
     style.footer(fig, _src_airbnb(d))
@@ -1085,8 +1091,8 @@ def airbnb_vs_vacancy(d, out, min_dom=2000, top=10):
 
 def airbnb_by_year(d, out):
     """Whole-home listings on the site now, by the year of their first review, focus area and rest."""
-    city = d["city"]
-    y = change.airbnb_by_year(d["airbnb"], city.focus).set_index("ano")
+    city = d.city
+    y = change.airbnb_by_year(d.airbnb, city.focus).set_index("ano")
     y = y[y.index >= 2012]
     W, H = 11, 6.2
     fig, ax = _chart_fig(W, H, left=0.08, right=0.97, top_pad=0.45, bottom=0.75)
@@ -1107,7 +1113,7 @@ def airbnb_by_year(d, out):
     _legend(fig, [Patch(facecolor=T.HIGHLIGHT, label=name[0].upper() + name[1:]),
                   Patch(facecolor=T.LIGHT, label="Resto da cidade")], 0.035, 1 - 1.15 / H, ncol=2)
     _header(fig, "Quando os anúncios de hoje começaram",
-                 f"{city.name}: anúncios de imóvel inteiro no Airbnb em {_day(d['airbnb_date'])}, pelo ano da "
+                 f"{city.name}: anúncios de imóvel inteiro no Airbnb em {_day(d.airbnb_date)}, pelo ano da "
                  "primeira avaliação (a melhor pista\nde quando começaram). Os que saíram do site antes da coleta não "
                  f"aparecem; {x[-1]} vai só até a coleta.")
     style.footer(fig, _src_airbnb(d))
@@ -1154,8 +1160,8 @@ FIGURES = [
 
 
 def _has(d, ctx):
-    return dict(floods=d["floods"] is not None, listings=d["L"] is not None, fipezap=d["fz"] is not None,
-                change=d.get("change_nb") is not None, airbnb=d.get("airbnb") is not None,
+    return dict(floods=d.floods is not None, listings=d.L is not None, fipezap=d.fz is not None,
+                change=d.change_nb is not None, airbnb=d.airbnb is not None,
                 focus=ctx.focus_bounds is not None)
 
 
