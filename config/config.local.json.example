@@ -1,0 +1,5 @@
+{
+  "sources_dir": "/path/to/sources_dir",
+  "outputs_dir": "/path/to/outputs",
+  "population_dir": "/path/to/population/points"
+}
