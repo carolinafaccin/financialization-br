@@ -251,23 +251,23 @@ YEARS = (2000, 2010, 2022)
 
 
 def load_points(out, city, line):
-    """Residents (w_pes) and occupied permanent private dwellings (w_dom) per address in each census, from the
+    """Residents (w_people) and occupied permanent private dwellings (w_households) per address in each census, from the
     weighted points behind the BrazilPop grids (each tract's census count spread over its addresses).
     None when population_dir is not set."""
     bp = C.population()
     if bp is None:
         return None
-    cache = out.cache / "points.parquet"
+    cache = out.cache / "population_points.parquet"
     if not cache.exists():
         w, s, e, n = line.to_crs(4674).total_bounds
         parts = []
         for year in YEARS:
             p = _parquet(bp / C.POINTS.format(year=year, uf=city.uf),
-                                columns=["lon", "lat", "zona", "tipo", "w_pes", "w_dom"],
+                                columns=["lon", "lat", "zone", "apartment", "w_people", "w_households"],
                                 filters=[("lon", ">=", w - 0.05), ("lon", "<=", e + 0.05), ("lat", ">=", s - 0.05),
                                          ("lat", "<=", n + 0.05)])
             # zones of 2000 can be a subdistrict ("S" + code) or a run of tracts: the code comes after the letters
-            p = p[p["zona"].str.replace(r"^[A-Z]+", "", regex=True).str.startswith(city.code)]
+            p = p[p["zone"].str.replace(r"^[A-Z]+", "", regex=True).str.startswith(city.code)]
             parts.append(p.assign(ano=year))
         pd.concat(parts, ignore_index=True).to_parquet(cache)
     p = pd.read_parquet(cache)

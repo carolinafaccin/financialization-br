@@ -3,8 +3,8 @@
 - sources_dir    shared raw-data catalog (census, CNEFE, floods, listings, FipeZAP, CNPJ, SIDRA, Inside Airbnb)
 - outputs_dir    this project's outputs, one folder per city in each kind: tables/<slug>, figures/<slug>
                  (with a folder per theme), cache/<slug> (the city's extracts of the big files)
-- population_dir population points, one folder per census year (<year>/pontos_uf=<IBGE state code>.parquet,
-                 columns lon, lat, zona, tipo, w_pes, w_dom; SIRGAS 2000): the census count of each tract spread
+- population_dir population points, one folder per census year (<year>/points_uf=<IBGE state code>.parquet,
+                 columns lon, lat, zone, apartment, w_people, w_households; SIRGAS 2000): the census count of each tract spread
                  over its addresses, the points behind the BrazilPop grids (Possantti & Faccin, 2026,
                  doi:10.5281/zenodo.22918300). Optional: the 2010-2022 change analyses are skipped without it
 """
@@ -30,7 +30,7 @@ CNPJ = "receita_federal/cnpj/2026-09/t2/estabelecimentos/uf={sigla}"
 CNPJ_EMPRESAS = "receita_federal/cnpj/2026-09/t1/empresas"
 AIRBNB = "inside_airbnb/anuncios/{city}"
 # In population_dir: weighted points of each census (one row per address, with residents and dwellings)
-POINTS = "{year}/pontos_uf={uf}.parquet"
+POINTS = "{year}/points_uf={uf}.parquet"
 
 
 def _utf8_console():

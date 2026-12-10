@@ -58,7 +58,7 @@ pytest                                             # unit tests + validation aga
 |---|---|
 | `sources_dir` | Raw-data catalog with the inputs of the table below; the path of each file under it is in `src/financialization/config.py` (and `cities.py`, `developers.py`, `almeida2025.py`) |
 | `outputs_dir` | This project's outputs, one folder per city in each kind: `tables/<city>/`, `figures/<city>/`, `cache/<city>/` (the city's extracts of the big files, built on its first run) |
-| `population_dir` | Population points, one folder per census year: `<year>/pontos_uf=<IBGE state code>.parquet` with `lon`, `lat` (SIRGAS 2000), `zona` (census tract), `tipo`, `w_pes` (residents) and `w_dom` (occupied private dwellings), for 2000, 2010 and 2022. Optional: without it, steps 6 and 7 are skipped |
+| `population_dir` | Population points, one folder per census year: `<year>/points_uf=<IBGE state code>.parquet` with `lon`, `lat` (SIRGAS 2000), `zone` (census tract), `apartment`, `w_people` (residents) and `w_households` (occupied private dwellings), for 2000, 2010 and 2022. Optional: without it, steps 6 and 7 are skipped |
 
 Figures come in two themes with the same content: `figures/<city>/plain/` (plain palette, Open Sans, 300 dpi, for print) and `figures/<city>/lina-brand/` (the author's visual identity, for this README and the site).
 

@@ -53,8 +53,8 @@ def _nao_ocup_2022(cnefe, t):
 
 def _sum(points, cnefe10, d22, airbnb, key):
     """The counts of every source summed by `key` (a column added to each frame)."""
-    a = points.pivot_table(index=key, columns="ano", values=["w_pes", "w_dom"], aggfunc="sum")
-    a.columns = [f"{'pop' if v == 'w_pes' else 'ocup'}_{y}" for v, y in a.columns]
+    a = points.pivot_table(index=key, columns="ano", values=["w_people", "w_households"], aggfunc="sum")
+    a.columns = [f"{'pop' if v == 'w_people' else 'ocup'}_{y}" for v, y in a.columns]
     c = cnefe10["condicao_domicilio"]
     a["dom_2010"] = cnefe10.groupby(key).size()
     a["vago_2010"] = (c == "vago").groupby(cnefe10[key]).sum()
@@ -94,7 +94,7 @@ def _rates(a):
 def build(points, cnefe10, cnefe, t, nb, airbnb=None, res=RES):
     """(by neighborhood, by H3 cell): residents, dwellings and Airbnb listings, with the rates."""
     d22 = _nao_ocup_2022(cnefe, t)[["nao_ocup", "geometry"]]
-    points = points[["ano", "w_pes", "w_dom", "geometry"]].copy()
+    points = points[["ano", "w_people", "w_households", "geometry"]].copy()
     cnefe10 = cnefe10[["condicao_domicilio", "geometry"]].copy()
     frames = [points, cnefe10, d22]
     if airbnb is not None:
