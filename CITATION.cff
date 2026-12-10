@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you use this code, please cite the publication below."
+title: "financialization-br: financialization of housing in Brazilian cities"
+authors:
+  - family-names: Faccin
+    given-names: Carolina
+repository-code: "https://github.com/carolinafaccin/financialization-br"
+license: GPL-3.0
+preferred-citation:
+  type: article
+  title: "Financeirização do espaço urbano e capitalismo de plataforma: produção imobiliária em Porto Alegre-RS"
+  authors:
+    - family-names: Almeida
+      given-names: N. B. L.
+    - family-names: Faccin
+      given-names: Carolina
+    - family-names: Campos
+      given-names: H. A.
+  journal: "Cadernos Metrópole"
+  year: 2025
+  doi: 10.1590/2236-9996.2025-6469490-pt
