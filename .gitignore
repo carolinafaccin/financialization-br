@@ -229,7 +229,6 @@ config/dados.json
 
 # Private notes and checks, kept in outputs_dir/_privado (task list, checks of the coauthors' 2025 paper)
 TAREFAS.md
-src/financialization/checagens_almeida2025.py
 
 # Font files stay installed on the system, never in the repository
 *.ttf

@@ -448,14 +448,6 @@ def run_tables(d, r, out):
     nb3.round(0).reset_index().to_csv(t / "figura_3_preco_m2_bairros.csv", index=False)
     for _, row in tb1[~tb1["ok"]].iterrows():
         print(f"  Tabela 1 {row['ano']} {row['variavel']}: artigo {row['artigo']}, IBGE {row['ibge']}")
-    try:  # local module, not distributed
-        from .checagens_almeida2025 import checks
-    except ImportError:
-        return
-    ck = checks(r.year, r.typologies, r.production_nb, r.dwellings, r.developments)
-    ck.to_csv(t / "checagens.csv", index=False)
-    for _, row in ck.iterrows():
-        print(f"  {'ok ' if row['confere'] else 'DIF'} {row['trecho']}: {row['artigo']} | {row['recalculado']}")
 
 
 def run_figures(d, r, fig_dir, themes, only=None):
