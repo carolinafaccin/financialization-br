@@ -24,5 +24,5 @@ Read the README for what the pipeline does and how to run it. This file is about
 
 ## Checking a change
 
-- A refactor must not change the outputs. Run Porto Alegre before and after (`python pipeline.py --only tables almeida2025 --theme chapter`) and compare `outputs_dir/tables/porto_alegre` byte by byte (`diff -r`).
+- A refactor must not change the outputs. Run Porto Alegre before and after (`python pipeline.py --only tables almeida2025 --theme plain`) and compare `outputs_dir/tables/porto_alegre` byte by byte (`diff -r`).
 - `pytest` runs the tests in `tests/`.

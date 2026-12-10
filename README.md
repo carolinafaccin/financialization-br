@@ -1,9 +1,6 @@
 # FINANCIALIZATION-BR
 
-**Financialization of housing in Brazilian cities.** It started with Porto Alegre and runs for any municipality from its IBGE code (registered so far: Porto Alegre, Rio de Janeiro, Florianópolis and São Paulo). Data analyses for the papers led by Nicole Leal de Almeida on real-estate financialization in Porto Alegre:
-
-- *Financeirização do espaço urbano e capitalismo de plataforma: produção imobiliária em Porto Alegre-RS* ([Almeida, Faccin & Campos, 2025](http://dx.doi.org/10.1590/2236-9996.2025-6469490-pt)), rebuilt retrospectively (`python pipeline.py --only almeida2025`: its tables and figures redone from the authors' data and the census);
-- a book chapter on short-term rentals in Brazilian cities (Almeida & Faccin, 2027), on where the compact "investment" units of Porto Alegre are and how they are sold, in a city that flooded in May 2024.
+**Financialization of housing in Brazilian cities.** It started with Porto Alegre and runs for any municipality from its IBGE code (registered so far: Porto Alegre, Rio de Janeiro, Florianópolis and São Paulo). Data analyses for the work led by Nicole Leal de Almeida on real-estate financialization in Porto Alegre, starting with *Financeirização do espaço urbano e capitalismo de plataforma: produção imobiliária em Porto Alegre-RS* ([Almeida, Faccin & Campos, 2025](http://dx.doi.org/10.1590/2236-9996.2025-6469490-pt)), rebuilt retrospectively (`python pipeline.py --only almeida2025`: its tables and figures redone from the authors' data and the census).
 
 Work in progress: figures and key results will be added here when the analysis is closed.
 
@@ -50,7 +47,7 @@ python tools/download.py airbnb rio-de-janeiro     # latest Inside Airbnb snapsh
 python pipeline.py                                 # Porto Alegre: tables + figures
 python pipeline.py --city rio_de_janeiro florianopolis sao_paulo
 python pipeline.py --city 4106902                  # any municipality, by its IBGE code (here Curitiba)
-python pipeline.py --only figures --fig 05_map_flood_levels --theme chapter
+python pipeline.py --only figures --fig 05_map_flood_levels --theme plain
 python pipeline.py --only almeida2025                # retrospective of the 2025 paper
 pytest                                             # unit tests + validation against the 2025 paper
 ```
@@ -63,7 +60,7 @@ pytest                                             # unit tests + validation aga
 | `outputs_dir` | This project's outputs, one folder per city in each kind: `tables/<city>/`, `figures/<city>/`, `cache/<city>/` (the city's extracts of the big files, built on its first run) |
 | `population_dir` | Population points, one folder per census year: `<year>/pontos_uf=<IBGE state code>.parquet` with `lon`, `lat` (SIRGAS 2000), `zona` (census tract), `tipo`, `w_pes` (residents) and `w_dom` (occupied private dwellings), for 2000, 2010 and 2022. Optional: without it, steps 6 and 7 are skipped |
 
-Figures come in two themes with the same content: `figures/<city>/capitulo/` (plain palette, Open Sans, 300 dpi, for the book chapter) and `figures/<city>/lina-brand/` (the author's visual identity, for this README and the site).
+Figures come in two themes with the same content: `figures/<city>/plain/` (plain palette, Open Sans, 300 dpi, for print) and `figures/<city>/lina-brand/` (the author's visual identity, for this README and the site).
 
 ## Data
 

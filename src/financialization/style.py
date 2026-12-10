@@ -1,16 +1,16 @@
 """Figure style, in two themes with the same roles:
 
 - "brand"    Carolina Faccin's visual identity (brand.py, synced from lina-brand): for the README and the site
-- "chapter"  a plain academic palette with Open Sans: for the book chapter (300 dpi)
+- "plain"    a plain academic palette with Open Sans: for print (300 dpi)
 
 Figures ask for roles (T.IN, T.STUDIO, T.SEQ...), never for raw colors, so both themes draw the same figure.
-The chapter palette was checked with the dataviz validator: categorical red, blue and ochre pass (CVD ΔE >= 19),
+The plain palette was checked with the dataviz validator: categorical red, blue and ochre pass (CVD ΔE >= 19),
 and the red ramp is one hue with visible steps and a light end above 2:1 on white.
 DIV is the diverging scale of the change maps (7 classes: loss in the warm arm, gain in the cool or green
 arm, a neutral gray midpoint); OKLab lightness falls monotonically from the midpoint along each arm
-(chapter 0.88 -> 0.78/0.80 -> 0.60/0.62 -> 0.45/0.46; brand 0.87 -> 0.83/0.82 -> 0.68/0.64 -> 0.44/0.47).
+(plain 0.88 -> 0.78/0.80 -> 0.60/0.62 -> 0.45/0.46; brand 0.87 -> 0.83/0.82 -> 0.68/0.64 -> 0.44/0.47).
 DECOMP: the two parts of the change of residents (dwellings, household size); both pairs pass the validator
-(chapter: categorical slots 1 and 2; brand: CATEGORIAS 2 and 1, CVD ΔE 13.7).
+(plain: categorical slots 1 and 2; brand: CATEGORIAS 2 and 1, CVD ΔE 13.7).
 """
 from types import SimpleNamespace
 
@@ -29,8 +29,8 @@ _BRAND = dict(
     DECOMP=[brand.CAT[1], brand.CAT[0]],
 )
 
-_CHAPTER = dict(
-    name="capitulo", font="Open Sans", dpi=300,
+_PLAIN = dict(
+    name="plain", font="Open Sans", dpi=300,
     INK="#262626", MUTED="#6B6B6B", AXIS="#BDBDBD", GRID="#E6E6E6", DARK="#262626",
     LAND="#F2F1EE", WATER="#E3E8EC", BORDER="white", OUTLINE="#4D4D4D",
     FLOOD="#A9CBE6", FLOOD_LEVELS=["#D6E6F3", "#A9CBE6", "#76A9D6"],
@@ -43,7 +43,7 @@ _CHAPTER = dict(
     DECOMP=["#C8352B", "#2C6FAC"],
 )
 
-THEMES = {"brand": _BRAND, "chapter": _CHAPTER}
+THEMES = {"brand": _BRAND, "plain": _PLAIN}
 T = SimpleNamespace(**_BRAND)
 
 

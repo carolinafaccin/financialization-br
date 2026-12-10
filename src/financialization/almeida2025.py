@@ -460,7 +460,7 @@ def run_tables(d, r, out):
 
 def run_figures(d, r, fig_dir, themes, only=None):
     """Draw the figures; the lina-brand ones also go to docs/img for the README and the site (the
-    retrospective is closed, unlike the chapter figures)."""
+    retrospective is closed, unlike the figures of the ongoing analysis)."""
     import shutil
 
     docs = C.ROOT / "docs" / "img"

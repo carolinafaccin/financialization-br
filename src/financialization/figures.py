@@ -1,5 +1,5 @@
 """Figures, drawn in either theme of style.py (roles such as T.IN or T.STUDIO, never raw colors).
-Text in Portuguese: the figures are drafts for the book chapter. Every figure takes d, the CityData of
+Text in Portuguese. Every figure takes d, the CityData of
 pipeline.py, and reads the city from d.city; the flood, listing and Airbnb figures are drawn only for the
 cities that have those inputs."""
 import functools
@@ -1165,8 +1165,8 @@ def _has(d, ctx):
                 focus=ctx.focus_bounds is not None)
 
 
-def draw_all(d, fig_dir, theme="chapter", only=None):
-    """Draw the figures the city's inputs allow, in one theme, into fig_dir/<theme folder> (capitulo or
+def draw_all(d, fig_dir, theme="plain", only=None):
+    """Draw the figures the city's inputs allow, in one theme, into fig_dir/<theme folder> (plain or
     lina-brand)."""
     style.use(theme)
     out = fig_dir / T.name

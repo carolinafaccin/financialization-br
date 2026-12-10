@@ -6,7 +6,7 @@ tables and figures, for one or more Brazilian cities.
     python pipeline.py --city 4106902                    # any municipality, by its IBGE code
     python pipeline.py --only tables                     # tables (and the checks against the 2025 paper)
     python pipeline.py --only figures --fig 01_map_not_occupied 17_map_residents_change
-    python pipeline.py --only figures --theme chapter
+    python pipeline.py --only figures --theme plain
     python pipeline.py --only almeida2025                # retrospective of Almeida, Faccin & Campos (2025)
     python pipeline.py --only brasil                     # real-estate developers (CNPJ) in every municipality
 
@@ -14,8 +14,8 @@ A city runs every analysis its inputs allow: the census, CNEFE, population-point
 (FipeZAP covers 56 cities), the flood and listing ones only where REGISTRY (cities.py) has floods and
 listings (Porto Alegre), the Airbnb ones where Inside Airbnb publishes the city.
 
-Outputs go to outputs_dir/tables/<city>, outputs_dir/figures/<city>/capitulo (plain palette, Open Sans,
-300 dpi, for the book chapter) and outputs_dir/figures/<city>/lina-brand (the author's visual identity).
+Outputs go to outputs_dir/tables/<city>, outputs_dir/figures/<city>/plain (plain palette, Open Sans,
+300 dpi, for print) and outputs_dir/figures/<city>/lina-brand (the author's visual identity).
 The first run of a city caches its extracts of the big files in outputs_dir/cache/<city> (minutes; São
 Paulo takes longest); later runs take seconds.
 """
@@ -156,7 +156,7 @@ def main():
                     help=f"cities: {', '.join(cities.REGISTRY)} or an IBGE code (default: porto_alegre)")
     ap.add_argument("--only", nargs="+", choices=["tables", "figures", "almeida2025", "brasil"])
     ap.add_argument("--fig", nargs="+", help="figure names to draw (default: all)")
-    ap.add_argument("--theme", nargs="+", choices=["chapter", "brand"], default=["chapter", "brand"])
+    ap.add_argument("--theme", nargs="+", choices=["plain", "brand"], default=["plain", "brand"])
     args = ap.parse_args()
     steps = args.only or ["tables", "figures", "almeida2025"]
     ok = True
